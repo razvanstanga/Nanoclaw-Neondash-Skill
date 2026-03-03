@@ -197,6 +197,8 @@ export class NeonDashChannel implements Channel {
             content = `[Image attached at: ${containerPath}]\n${text}`.trim();
         }
 
+        this.opts.onChatMetadata(j, now, `NeonDash ${t}`, 'neondash', false);
+
         this.opts.onMessage(j, {
             id,
             chat_jid:       j,
@@ -207,8 +209,6 @@ export class NeonDashChannel implements Channel {
             is_from_me:     false,
             is_bot_message: false,
         });
-
-        this.opts.onChatMetadata(j, now, `NeonDash ${t}`, 'neondash', false);
 
         logger.info({ tileId: t, hasImage: !!image }, 'NeonDash: message stored');
     }
@@ -264,6 +264,7 @@ export class NeonDashChannel implements Channel {
         };
 
         this.opts.registerGroup?.(j, group);
+        this.opts.onChatMetadata(j, new Date().toISOString(), `NeonDash ${t}`, 'neondash', false);
         this.writeClaudeMd(t, config ?? {});
 
         logger.info({ tileId: t, folder }, 'NeonDash: auto-registered group');
