@@ -133,6 +133,24 @@ Change `NEONDASH_PORT` in `.env` to a free port, then rebuild and restart.
 2. Check `groups/nd_<tileId>/logs/` for container run logs
 3. Run `npx vitest run src/channels/neondash.test.ts` to verify channel code
 
+### Screenshot request gets stuck / image not delivered
+
+The agent must use the `mcp__nanoclaw__send_screenshot` MCP tool — **not** manual base64 encoding.
+The tool reads the file server-side so the base64 never enters Claude's context window.
+
+Correct workflow the agent follows (defined in the tile's CLAUDE.md):
+```bash
+mkdir -p /workspace/group/screenshots
+agent-browser screenshot /workspace/group/screenshots/latest.png
+# then calls mcp__nanoclaw__send_screenshot with path=/workspace/group/screenshots/latest.png
+```
+
+If an existing group's agent-runner is stale, delete its copy so it gets recompiled:
+```bash
+rm -rf data/sessions/nd_<tileId>/agent-runner-src
+```
+Then restart NanoClaw — the fresh copy will include `send_screenshot`.
+
 ## Removal
 
 1. Remove imports and env vars
