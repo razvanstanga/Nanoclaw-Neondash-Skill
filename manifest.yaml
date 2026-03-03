@@ -16,6 +16,7 @@ structured:
   env_additions:
     - NEONDASH_PORT
     - SOCKETIO_AUTH_TOKEN
+    - NEONDASH_RESPONSE_FORMAT
 conflicts: []
 depends: []
 test: "npx vitest run src/channels/neondash.test.ts"

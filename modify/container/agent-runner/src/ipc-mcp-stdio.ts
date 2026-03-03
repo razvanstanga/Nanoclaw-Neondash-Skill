@@ -280,6 +280,28 @@ server.tool(
 );
 
 server.tool(
+  'set_response_format',
+  'Switch the response format for this NeonDash tile between HTML and Markdown. Use this when the user asks you to change how you format your responses. The change takes effect from the next message.',
+  {
+    format: z.enum(['html', 'markdown']).describe('"html" for rich HTML rendering in the tile, "markdown" for plain Markdown text'),
+  },
+  async (args) => {
+    const data = {
+      type: 'set_neondash_format',
+      format: args.format,
+      groupFolder,
+      timestamp: new Date().toISOString(),
+    };
+
+    writeIpcFile(TASKS_DIR, data);
+
+    return {
+      content: [{ type: 'text' as const, text: `Response format set to "${args.format}". CLAUDE.md updated — new format applies from the next message.` }],
+    };
+  },
+);
+
+server.tool(
   'register_group',
   `Register a new chat/group so the agent can respond to messages there. Main group only.
 

@@ -15,7 +15,7 @@ Check if NeonDash channel is already installed:
 test -f src/channels/neondash.ts && echo "NeonDash channel present" || echo "Not installed"
 ```
 
-Ask the user two questions:
+Ask the user three questions:
 
 AskUserQuestion: What port should the NeonDash Socket.IO server listen on?
 - **6001** (Recommended) — Default NeonDash port
@@ -24,6 +24,12 @@ AskUserQuestion: What port should the NeonDash Socket.IO server listen on?
 AskUserQuestion: Set an auth token for security?
 - **Yes** (Recommended) — Generate a random token; client must pass it in handshake
 - **No** — Accept unauthenticated connections (only for trusted local networks)
+
+AskUserQuestion: What response format should agents use by default?
+- **HTML** (Recommended) — Semantic HTML body content; renders natively in NeonDash tiles
+- **Markdown** — Standard Markdown text; useful if your tile renderer handles Markdown
+
+Note: the format can be changed per-tile at any time by telling the agent to switch format.
 
 If "Yes" to auth token: generate a random 32-char hex token:
 ```bash
@@ -46,12 +52,15 @@ test -f src/channels/neondash.ts && echo "OK" || echo "ERROR: channel file missi
 
 ## Phase 3: Configure Environment
 
-Add to `.env` (use the port and token the user chose):
+Add to `.env` (use the port, token, and format the user chose):
 
 ```
 NEONDASH_PORT=6001
 SOCKETIO_AUTH_TOKEN=<generated-or-blank>
+NEONDASH_RESPONSE_FORMAT=html
 ```
+
+(Set `NEONDASH_RESPONSE_FORMAT=markdown` if the user chose Markdown.)
 
 If auth token was set, tell the user:
 

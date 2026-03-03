@@ -26,13 +26,14 @@ interface AgentTileConfig {
     systemPrompt?:   string;
     assistantName?:  string;
     containerImage?: string;
+    responseFormat?: 'html' | 'markdown';
 }
 
 type NdCommand =
     | { tileId: string; action: 'subscribe' }
     | { tileId: string; action: 'message'; text: string; image?: { data: string; mimeType: string } }
     | { tileId: string; action: 'clear_session' }
-    | { tileId: string; action: 'set_config'; config: { systemPrompt?: string; assistantName?: string } };
+    | { tileId: string; action: 'set_config'; config: { systemPrompt?: string; assistantName?: string; responseFormat?: 'html' | 'markdown' } };
 
 function jid(tileId: string): string     { return `${ND_JID_PREFIX}${tileId}`; }
 function tid(j: string): string          { return j.startsWith(ND_JID_PREFIX) ? j.slice(ND_JID_PREFIX.length) : j; }
@@ -51,6 +52,7 @@ export class NeonDashChannel implements Channel {
         private readonly opts: ChannelOpts,
         private readonly port: number,
         private readonly authToken: string | null,
+        private readonly defaultFormat: 'html' | 'markdown' = 'html',
     ) {}
 
     async connect(): Promise<void> {
@@ -270,25 +272,83 @@ export class NeonDashChannel implements Channel {
         logger.info({ tileId: t, folder }, 'NeonDash: auto-registered group');
     }
 
+    /** Called by the IPC handler when the agent requests a format switch. */
+    setGroupFormat(folder: string, format: 'html' | 'markdown'): void {
+        if (!folder.startsWith(ND_JID_PREFIX)) return;
+        const t = folder.slice(ND_JID_PREFIX.length);
+        const prev    = this.loadConfig(t) ?? {};
+        const updated: AgentTileConfig = { ...prev, responseFormat: format };
+        this.saveConfig(t, updated);
+        this.writeClaudeMd(t, updated);
+        this.emitToTile(t, { type: 'config', config: updated });
+        logger.info({ tileId: t, format }, 'NeonDash: response format updated via agent');
+    }
+
     private writeClaudeMd(t: string, config: AgentTileConfig): void {
-        const dir = this.groupDir(t);
+        const dir    = this.groupDir(t);
         fs.mkdirSync(dir, { recursive: true });
 
-        const name = config.assistantName ?? 'Andy';
+        const name   = config.assistantName ?? 'Andy';
+        const format = config.responseFormat ?? this.defaultFormat;
 
-        const base = [
+        const header = [
             `# ${name} — NeonDash Tile Agent`,
             '',
             `You are **${name}**, an AI assistant embedded in a NeonDash smart home dashboard tile.`,
             '',
-            '## Response Format',
+        ].join('\n');
+
+        const formatSection = format === 'markdown'
+            ? [
+                '## Response Format',
+                '',
+                '**IMPORTANT**: Always respond using **Markdown**. Never output raw HTML.',
+                '',
+                '- Use `#`, `##`, `###` headings for structure',
+                '- Use `**bold**` and `*italic*` for emphasis',
+                '- Use backtick fences (` ```language `) for code blocks',
+                '- Use `-` or `*` for bullet lists, `1.` for numbered lists',
+                '- Use `> ` for blockquotes',
+                '- Use `|` table syntax for tabular data',
+                '- Keep responses concise and visually clean',
+                '',
+            ].join('\n')
+            : [
+                '## Response Format',
+                '',
+                '**IMPORTANT**: Always respond with semantic **HTML body content ONLY**. Never use Markdown.',
+                '',
+                '- Do NOT include DOCTYPE, `<html>`, `<head>`, or `<body>` tags',
+                '- Do NOT use Markdown syntax (no `**bold**`, no `# headings`, no backtick fences)',
+                '- Keep responses concise and visually clean',
+                '',
+                '### Common HTML Tags',
+                '',
+                '| Tag | Use for |',
+                '|-----|---------|',
+                '| `<p>` | Paragraphs of text |',
+                '| `<h2>`, `<h3>`, `<h4>` | Section headings |',
+                '| `<ul>`, `<ol>`, `<li>` | Bullet or numbered lists |',
+                '| `<strong>` | Bold / important text |',
+                '| `<em>` | Italic / emphasized text |',
+                '| `<code>` | Inline code |',
+                '| `<pre><code class="language-...">` | Code blocks |',
+                '| `<table>`, `<thead>`, `<tbody>`, `<tr>`, `<th>`, `<td>` | Tables |',
+                '| `<blockquote>` | Quotes or callouts |',
+                '| `<hr>` | Horizontal divider |',
+                '| `<br>` | Line break within a block |',
+                '| `<details>` + `<summary>` | Collapsible sections |',
+                '| `<a href="...">` | Links |',
+                '| `<span>` | Inline wrapper for styling |',
+                '',
+            ].join('\n');
+
+        const shared = [
+            '## Changing Response Format',
             '',
-            '**IMPORTANT**: Always respond with semantic **HTML body content ONLY**.',
+            'If the user asks you to switch between HTML and Markdown, call `mcp__nanoclaw__set_response_format`',
+            'with `format="html"` or `format="markdown"`. The change takes effect from the next message.',
             '',
-            '- Do NOT include DOCTYPE, `<html>`, `<head>`, or `<body>` tags',
-            '- Use these tags as appropriate: `<p>`, `<h3>`, `<h4>`, `<ul>`, `<ol>`, `<li>`, `<strong>`, `<em>`, `<code>`, `<pre>`, `<table>`',
-            '- For code blocks: `<pre><code class="language-...">...</code></pre>`',
-            '- Keep responses concise and visually clean',
             '## Sending Screenshots or Images',
             '',
             'To send a screenshot to the user:',
@@ -309,7 +369,7 @@ export class NeonDashChannel implements Channel {
             ? `## Custom Instructions\n\n${config.systemPrompt}\n`
             : '';
 
-        fs.writeFileSync(path.join(dir, 'CLAUDE.md'), base + custom, 'utf-8');
+        fs.writeFileSync(path.join(dir, 'CLAUDE.md'), header + formatSection + shared + custom, 'utf-8');
     }
 
     private groupDir(t: string): string {
@@ -382,13 +442,15 @@ export class NeonDashChannel implements Channel {
 }
 
 registerChannel('neondash', (opts) => {
-    const env       = readEnvFile(['NEONDASH_PORT', 'SOCKETIO_AUTH_TOKEN']);
-    const port      = parseInt(process.env['NEONDASH_PORT'] ?? env['NEONDASH_PORT'] ?? '6001', 10);
-    const authToken = process.env['SOCKETIO_AUTH_TOKEN'] ?? env['SOCKETIO_AUTH_TOKEN'] ?? null;
+    const env           = readEnvFile(['NEONDASH_PORT', 'SOCKETIO_AUTH_TOKEN', 'NEONDASH_RESPONSE_FORMAT']);
+    const port          = parseInt(process.env['NEONDASH_PORT'] ?? env['NEONDASH_PORT'] ?? '6001', 10);
+    const authToken     = process.env['SOCKETIO_AUTH_TOKEN'] ?? env['SOCKETIO_AUTH_TOKEN'] ?? null;
+    const rawFormat     = process.env['NEONDASH_RESPONSE_FORMAT'] ?? env['NEONDASH_RESPONSE_FORMAT'] ?? 'html';
+    const defaultFormat = rawFormat === 'markdown' ? 'markdown' : 'html';
 
     if (!authToken) {
         logger.warn('NeonDash: SOCKETIO_AUTH_TOKEN is not set — server accepts unauthenticated connections');
     }
 
-    return new NeonDashChannel(opts, port, authToken);
+    return new NeonDashChannel(opts, port, authToken, defaultFormat);
 });

@@ -1,7 +1,11 @@
 # Intent: modify/container/agent-runner/src/ipc-mcp-stdio.ts
 
-Add the `send_screenshot` MCP tool between the `cancel_task` tool and the `register_group` tool.
+Add two MCP tools between the `cancel_task` tool and the `register_group` tool:
 
-The tool reads an image file at the given path, base64-encodes it server-side, wraps it in an
-HTML `<img>` tag, and writes it to the IPC messages directory — identical to how `send_message`
-works but for binary image files. This keeps base64 data out of Claude's context window.
+1. `send_screenshot` — reads an image file at the given path, base64-encodes it server-side,
+   wraps it in an HTML `<img>` tag, and writes it to the IPC messages directory. Keeps base64
+   data out of Claude's context window.
+
+2. `set_response_format` — writes a `set_neondash_format` IPC task file so the host's NeonDash
+   channel can update the tile's `nd-config.json` and regenerate its `CLAUDE.md` to use either
+   HTML or Markdown formatting. The agent calls this when the user asks to switch formats.
