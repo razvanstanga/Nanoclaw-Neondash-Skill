@@ -1,0 +1,21 @@
+skill: neondash
+version: 1.0.0
+description: "NeonDash AI agent tile channel via Socket.IO"
+core_version: 1.0.0
+adds:
+  - src/channels/neondash.ts
+  - src/channels/neondash.test.ts
+modifies:
+  - src/channels/index.ts
+  - src/channels/registry.ts
+  - src/index.ts
+  - src/db.ts
+structured:
+  npm_dependencies:
+    "socket.io": "^4.8.0"
+  env_additions:
+    - NEONDASH_PORT
+    - SOCKETIO_AUTH_TOKEN
+conflicts: []
+depends: []
+test: "npx vitest run src/channels/neondash.test.ts"
