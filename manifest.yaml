@@ -1,15 +1,18 @@
 skill: neondash
-version: 1.0.0
+version: 1.1.0
 description: "NeonDash AI agent tile channel via Socket.IO"
 core_version: 1.0.0
 adds:
   - src/channels/neondash.ts
   - src/channels/neondash.test.ts
+  - container/agent-runner/src/format-converter.ts
 modifies:
   - src/channels/index.ts
   - src/channels/registry.ts
   - src/index.ts
   - src/db.ts
+  - container/agent-runner/src/ipc-mcp-stdio.ts
+  - container/agent-runner/src/index.ts
 structured:
   npm_dependencies:
     "socket.io": "^4.8.0"

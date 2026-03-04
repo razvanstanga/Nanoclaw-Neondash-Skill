@@ -10,6 +10,7 @@ import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
 import { CronExpressionParser } from 'cron-parser';
+import { convertMessage, MessageFormat } from './format-converter.js';
 
 const IPC_DIR = '/workspace/ipc';
 const MESSAGES_DIR = path.join(IPC_DIR, 'messages');
@@ -19,6 +20,7 @@ const TASKS_DIR = path.join(IPC_DIR, 'tasks');
 const chatJid = process.env.NANOCLAW_CHAT_JID!;
 const groupFolder = process.env.NANOCLAW_GROUP_FOLDER!;
 const isMain = process.env.NANOCLAW_IS_MAIN === '1';
+const messageFormat = (process.env.NANOCLAW_MESSAGE_FORMAT || 'html') as MessageFormat;
 
 function writeIpcFile(dir: string, data: object): string {
   fs.mkdirSync(dir, { recursive: true });
@@ -47,13 +49,17 @@ server.tool(
     sender: z.string().optional().describe('Your role/identity name (e.g. "Researcher"). When set, messages appear from a dedicated bot in Telegram.'),
   },
   async (args) => {
+    // Convert message to the configured format
+    const convertedText = convertMessage(args.text, messageFormat);
+
     const data: Record<string, string | undefined> = {
       type: 'message',
       chatJid,
-      text: args.text,
+      text: convertedText,
       sender: args.sender || undefined,
       groupFolder,
       timestamp: new Date().toISOString(),
+      messageFormat,
     };
 
     writeIpcFile(MESSAGES_DIR, data);
@@ -257,15 +263,21 @@ server.tool(
       const ext = path.extname(args.path).slice(1).toLowerCase() || 'png';
       const mimeType = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : `image/${ext}`;
       const base64 = imgData.toString('base64');
+
+      // Build HTML first, then convert if needed
       const html = `<img src="data:${mimeType};base64,${base64}" style="max-width:100%">`
         + (args.caption ? `<p>${args.caption}</p>` : '');
+
+      // Convert to target format
+      const convertedText = convertMessage(html, messageFormat);
 
       const data: Record<string, string | undefined> = {
         type: 'message',
         chatJid,
-        text: html,
+        text: convertedText,
         groupFolder,
         timestamp: new Date().toISOString(),
+        messageFormat,
       };
 
       writeIpcFile(MESSAGES_DIR, data);
@@ -296,7 +308,7 @@ server.tool(
     writeIpcFile(TASKS_DIR, data);
 
     return {
-      content: [{ type: 'text' as const, text: `Response format set to "${args.format}". CLAUDE.md updated — new format applies from the next message.` }],
+      content: [{ type: 'text' as const, text: `Response format set to "${args.format}". Future responses will use ${args.format === 'html' ? 'rich HTML' : 'plain Markdown'}.` }],
     };
   },
 );
