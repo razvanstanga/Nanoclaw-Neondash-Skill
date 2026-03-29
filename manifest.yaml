@@ -11,6 +11,7 @@ modifies:
   - src/channels/registry.ts
   - src/index.ts
   - src/db.ts
+  - src/ipc.ts
   - container/agent-runner/src/ipc-mcp-stdio.ts
   - container/agent-runner/src/index.ts
 structured:

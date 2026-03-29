@@ -15,3 +15,5 @@ Add `messageFormat` support so NeonDash tiles can choose between HTML and Markdo
 
 5. Include `messageFormat: containerInput.messageFormat` in the `writeOutput` call inside the
    `message.type === 'result'` branch so the host can forward the format back to the channel.
+
+All other code is unchanged.

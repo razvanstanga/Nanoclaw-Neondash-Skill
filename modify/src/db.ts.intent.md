@@ -1,6 +1,6 @@
 # Intent: modify/src/db.ts
 
-Add a `deleteSession` export immediately after `setSession` (around line 517):
+Add a `deleteSession` export immediately after `setSession`:
 
 ```typescript
 export function deleteSession(groupFolder: string): void {
